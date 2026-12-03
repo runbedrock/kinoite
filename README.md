@@ -1,7 +1,9 @@
 # backup
+
+For CI, publishing, and Fedora-specific branches, see [Fedora release lines](docs/fedora-release-lines.md).
 [![Docker](https://img.shields.io/docker/v/mwmahlberg/kinoite-workstation/43?logo=docker&label=docker)](https://hub.docker.com/r/mwmahlberg/kinoite-workstation)
-[![Version](https://img.shields.io/github/v/tag/mwmahlberg/backup?sort=semver&label=version)](https://github.com/mwmahlberg/backup/tags)
-[![Open Issues](https://img.shields.io/github/issues/mwmahlberg/backup?label=open%20issues)](https://github.com/mwmahlberg/backup/issues)
+[![Version](https://img.shields.io/github/v/tag/mwmahlberg/backup?sort=semver&label=version)](https://github.com/runbedrock/kinoite/tags)
+[![Open Issues](https://img.shields.io/github/issues/mwmahlberg/backup?label=open%20issues)](https://github.com/runbedrock/kinoite/issues)
 
 English docs. Deutsche Version: [README.de.md](README.de.md)
 
@@ -197,11 +199,6 @@ Check status anytime:
 task system:auto-update:status
 ```
 
-## Git-Flow Release Workflow
+## Fedora releases
 
-Release automation is split into validation and publication:
-
-1. Push to `release/vX.Y.Z` (or `release/X.Y.Z`) and `hotfix/vX.Y.Z` (or `hotfix/X.Y.Z`): CI validates that the image builds successfully, generates `CHANGELOG.md` and `releaselog.md`, and commits both files back to the branch. Nothing is pushed to Docker Hub and nothing is signed yet.
-2. Push a new tag `vX.Y.Z`: CI generates `CHANGELOG.md` and `releaselog.md`, publishes the GitHub Release, bakes both files into `/usr/share/backup`, builds the final image, pushes it to Docker Hub with the tags `<upstream-sha-short>-<repo-version>` and `43`, and signs the published image.
-
-Dependabot-triggered Fedora Kinoite base image updates follow the same `git-flow` path automatically: CI creates a release branch from `develop`, validates it, and finishes the release when the branch build succeeds.
+The CI builds the three most recent stable Fedora releases independently. See [Fedora release lines](docs/fedora-release-lines.md) for branch setup, validation, and image publication.

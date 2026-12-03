@@ -1,0 +1,126 @@
+name: Sync Fedora release lines
+
+on:
+  schedule:
+    - cron: '37 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-fedora-lines
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    outputs:
+      versions: ${{ steps.window.outputs.versions }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Discover the active window
+        id: window
+        run: |
+          set -euo pipefail
+          versions=$(bash .github/scripts/fedora-window.sh)
+          # Never roll the active window backwards if Fedora serves stale metadata.
+          refs=$(git ls-remote --heads origin 'refs/heads/fedora/*')
+          newest_branch=$(sed -nE 's|^.*refs/heads/fedora/([1-9][0-9]{1,2})$|\1|p' <<< "$refs" | sort -n | tail -1)
+          [[ $(jq -r 'max' <<< "$versions") -ge ${newest_branch:-0} ]] ||
+            { echo "::error::Fedora metadata is older than our newest release branch"; exit 1; }
+          printf 'versions=%s\n' "$versions" >> "$GITHUB_OUTPUT"
+
+  sync:
+    name: Sync Fedora ${{ matrix.version }}
+    needs: discover
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.discover.outputs.versions) }}
+    env:
+      FEDORA_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare missing line or refresh only the existing base pin
+        id: pin
+        run: |
+          set -euo pipefail
+          branch="fedora/$FEDORA_VERSION"
+          ref="refs/heads/$branch"
+          remote=$(git ls-remote --heads origin "$ref" | cut -f1)
+          mode=init
+          if [[ -n $remote ]]; then
+            git fetch --no-tags --depth=1 origin "$ref"
+            git checkout --detach FETCH_HEAD
+            mode=refresh
+          fi
+          bash .github/scripts/init-fedora-line.sh "$FEDORA_VERSION" "$mode"
+          bash .github/scripts/image-metadata.sh "$branch"
+          if [[ $mode == init ]] || ! git diff --quiet; then
+            printf 'changed=true\nmode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v4
+        if: steps.pin.outputs.changed == 'true'
+      - uses: docker/build-push-action@v7
+        if: steps.pin.outputs.changed == 'true'
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: kinoite:sync
+          labels: org.opencontainers.image.base.name=${{ steps.pin.outputs.base }}
+          cache-from: type=gha,scope=kinoite-${{ matrix.version }}
+          cache-to: type=gha,mode=max,scope=kinoite-${{ matrix.version }}
+      - name: Smoke-test the candidate
+        if: steps.pin.outputs.changed == 'true'
+        run: bash .github/scripts/smoke-image.sh kinoite:sync "$FEDORA_VERSION"
+      - name: Fast-forward the validated branch
+        if: steps.pin.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ steps.pin.outputs.mode }}
+        run: |
+          set -euo pipefail
+          ref="refs/heads/fedora/$FEDORA_VERSION"
+          if [[ $MODE == refresh ]]; then
+            [[ $(git diff --name-only) == Dockerfile ]] ||
+              { echo "::error::A digest refresh must only change Dockerfile"; exit 1; }
+            git add -- Dockerfile
+          else
+            git add -- Dockerfile README.md README.de.md docs .task "packages/$FEDORA_VERSION.txt"
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --allow-empty -m "build: sync Fedora $FEDORA_VERSION base image"
+          gh auth setup-git
+          if [[ $MODE == init ]]; then
+            # Empty lease means create only; never replace a concurrently created branch.
+            git push --force-with-lease="$ref:" origin "HEAD:$ref"
+          else
+            git push origin "HEAD:$ref"
+          fi
+      - name: Dispatch publishing if enabled and not already handled
+        if: vars.PUBLISH_FEDORA_ON_PUSH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="fedora/$FEDORA_VERSION"
+          sha=$(git ls-remote --exit-code origin "refs/heads/$branch" | cut -f1)
+          # A token-authenticated git push does not itself trigger the other workflow.
+          runs=$(gh run list --workflow publish-release.yml --branch "$branch" --commit "$sha" \
+            --json status,conclusion)
+          if ! jq -e 'any(.[]; .status != "completed" or .conclusion == "success")' <<< "$runs" >/dev/null; then
+            gh workflow run publish-release.yml --ref "$branch"
+          fi

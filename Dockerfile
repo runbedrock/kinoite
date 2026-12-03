@@ -1,11 +1,11 @@
+# syntax=docker/dockerfile:1
 FROM quay.io/fedora-ostree-desktops/kinoite:43@sha256:7675a82f2294e304d29ca553321f4eb02183fd4cbe6ad63a46179a8c4f6dd440
 
 LABEL org.opencontainers.image.title="kinoite-workstation" \
   org.opencontainers.image.description="Custom Fedora Kinoite workstation image" \
-  org.opencontainers.image.url="https://hub.docker.com/r/mwmahlberg/kinoite-workstation" \
-  org.opencontainers.image.source="https://github.com/mwmahlberg/backup" \
-  org.opencontainers.image.authors="Markus Mahlberg" \
-  org.opencontainers.image.base.name="quay.io/fedora-ostree-desktops/kinoite:43@sha256:7675a82f2294e304d29ca553321f4eb02183fd4cbe6ad63a46179a8c4f6dd440"
+  org.opencontainers.image.url="https://github.com/runbedrock/kinoite" \
+  org.opencontainers.image.source="https://github.com/runbedrock/kinoite" \
+  org.opencontainers.image.authors="Markus Mahlberg"
 
 # Avoid alloy %post useradd noise in rpm-ostree scriptlet sandbox by creating the account ahead of install.
 RUN set -eu; \
@@ -57,29 +57,19 @@ RUN chmod 0755 /usr/share/backup/restic/hooks/*.sh /usr/share/backup/restore/*.s
   && ln -sf /usr/share/backup/restore/backup-task.sh /usr/bin/backup-task
 
 # Harden the default container policy while keeping the known bootstrap sources explicit.
-RUN jq '.default = [{"type":"reject"}] | .transports["docker-daemon"][""] = [{"type":"insecureAcceptAnything"}] | .transports.docker = {"docker.io/mwmahlberg/kinoite-workstation": [{"type":"insecureAcceptAnything"}]}' /etc/containers/policy.json > /tmp/policy.json \
-  && install -m 0644 /tmp/policy.json /etc/containers/policy.json \
-  && rm -f /tmp/policy.json
+RUN set -eu; \
+  policy=/etc/containers/policy.json; \
+  if [ ! -r "$policy" ]; then policy=/usr/share/containers/policy.json; fi; \
+  if [ ! -r "$policy" ]; then printf '{}\n' > /tmp/base-policy.json; policy=/tmp/base-policy.json; fi; \
+  jq '.default = [{"type":"reject"}] | .transports["docker-daemon"][""] = [{"type":"insecureAcceptAnything"}] | .transports.docker = {"docker.io/mwmahlberg/kinoite-workstation": [{"type":"insecureAcceptAnything"}]}' "$policy" > /tmp/policy.json; \
+  install -D -m 0644 /tmp/policy.json /etc/containers/policy.json; \
+  rm -f /tmp/base-policy.json /tmp/policy.json
 
-RUN rpm-ostree install \
-  alloy \
-  code \
-  direnv \
-  gh \
-  git \
-  go-task \
-  gstreamer1-plugins-bad-freeworld \
-  gstreamer1-plugins-ugly \
-  intel-gpu-tools \
-  intel-media-driver \
-  iproute-tc \
-  libavcodec-freeworld \
-  libva-utils \
-  powertop \
-  restic \
-  vim-enhanced \
-  zram-generator \
-  && ln -sf /usr/bin/go-task /usr/bin/task
+# Select packages from the Fedora release inside the actual base image.
+COPY packages/ /tmp/kinoite-packages/
+RUN sh /tmp/kinoite-packages/install.sh \
+  && ln -sf /usr/bin/go-task /usr/bin/task \
+  && rm -rf /tmp/kinoite-packages
 
 # Commit the resulting ostree container layer.
 RUN ostree container commit
