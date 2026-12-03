@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - fedora/43
       - fedora/44
       - fedora/45
 
@@ -19,7 +20,7 @@ jobs:
     name: Build, sign and promote Fedora image
     if: |
       github.ref_type == 'branch' &&
-      (github.ref_name == 'fedora/44' || github.ref_name == 'fedora/45') &&
+      (github.ref_name == 'fedora/43' || github.ref_name == 'fedora/44' || github.ref_name == 'fedora/45') &&
       (github.event_name == 'workflow_dispatch' || vars.PUBLISH_FEDORA_ON_PUSH == 'true')
     runs-on: ubuntu-latest
     permissions:

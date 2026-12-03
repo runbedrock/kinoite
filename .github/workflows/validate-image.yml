@@ -37,8 +37,8 @@ jobs:
           bash .github/scripts/test-image-metadata.sh
           bash .github/scripts/image-metadata.sh "$TARGET_BRANCH"
           case "$TARGET_BRANCH" in
-            main) echo 'versions=[44,45]' >> "$GITHUB_OUTPUT" ;;
-            fedora/44|fedora/45) printf 'versions=[%s]\n' "${TARGET_BRANCH#fedora/}" >> "$GITHUB_OUTPUT" ;;
+            main) echo 'versions=[43,44,45]' >> "$GITHUB_OUTPUT" ;;
+            fedora/43|fedora/44|fedora/45) printf 'versions=[%s]\n' "${TARGET_BRANCH#fedora/}" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::Select main or a supported Fedora release branch"; exit 1 ;;
           esac
 

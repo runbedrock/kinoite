@@ -10,6 +10,17 @@ updates:
 
   - package-ecosystem: docker
     directory: /
+    target-branch: fedora/43
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: "feat(image)"
+    ignore:
+      - dependency-name: "fedora-ostree-desktops/kinoite"
+        versions: ["< 43", ">= 44"]
+
+  - package-ecosystem: docker
+    directory: /
     target-branch: fedora/44
     schedule:
       interval: daily

@@ -2,12 +2,15 @@
 
 | Source branch | Kinoite base | Docker Hub update channel |
 | --- | --- | --- |
+| `fedora/43` | Fedora 43, pinned by digest (upstream EOL) | `docker.io/mwmahlberg/kinoite-workstation:43` |
 | `fedora/44` | Fedora 44, pinned by digest | `docker.io/mwmahlberg/kinoite-workstation:44` |
 | `fedora/45` | Fedora 45, pinned by digest | `docker.io/mwmahlberg/kinoite-workstation:45` |
 
-`main` is the integration branch, not a publish channel. The existing `:43`
-image and historical Git tags/releases are left alone. There is no moving
-`:latest` alias between Fedora majors.
+`main` is the integration branch, not a publish channel. The existing `:43` tag stays in place and is advanced only by a successful, signed build from `fedora/43`. Historical Git tags/releases are unchanged. There is no moving `:latest` alias between Fedora majors.
+
+Fedora 43 is past upstream end of life: continuing to build this repo’s image
+updates does not restore Fedora security updates. A build still requires the
+Fedora 43 base and its package repositories (or official archives) to be available.
 
 ## One-time setup after merging
 
@@ -17,7 +20,7 @@ if the release branches already exist rather than overwrite them.
 ```bash
 git switch main
 git pull --ff-only
-for version in 44 45; do
+for version in 43 44 45; do
   git switch -c "fedora/$version" main || break
   bash .github/scripts/init-fedora-line.sh "$version" || break
   git add Dockerfile README.md README.de.md docs .task
@@ -26,10 +29,10 @@ for version in 44 45; do
 done
 ```
 
-The two initial pins were read from the upstream Quay major tags. The push
+The three initial pins were read from the upstream Quay major tags. The push
 starts validation; it does not publish by default. Once branches exist, their
 Dependabot PRs update the base pin through normal review. Require the image
-check on both branches if configuring branch protection. Forward-port shared
+check on each branch if configuring branch protection. Forward-port shared
 changes from `main` by PR or cherry-pick; don't overwrite a release branch's
 base pin or channel references.
 

@@ -12,7 +12,7 @@ fi
 version=${BASH_REMATCH[1]}
 digest=${BASH_REMATCH[2]}
 case "$ref" in
-  fedora/44|fedora/45)
+  fedora/43|fedora/44|fedora/45)
     if [[ ${ref#fedora/} != "$version" ]]; then
       echo "$ref must build Fedora ${ref#fedora/}, not $version" >&2
       exit 1
