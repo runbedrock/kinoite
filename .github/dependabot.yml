@@ -3,7 +3,6 @@ version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: develop
     schedule:
       interval: weekly
     commit-message:
@@ -11,13 +10,22 @@ updates:
 
   - package-ecosystem: docker
     directory: /
-    target-branch: develop
+    target-branch: fedora/44
     schedule:
       interval: daily
     commit-message:
       prefix: "feat(image)"
     ignore:
-      # Stay on the Fedora 43 base-image line; Dependabot should only refresh the pinned digest.
       - dependency-name: "fedora-ostree-desktops/kinoite"
-        versions:
-          - ">= 44"
+        versions: ["< 44", ">= 45"]
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: fedora/45
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: "feat(image)"
+    ignore:
+      - dependency-name: "fedora-ostree-desktops/kinoite"
+        versions: ["< 45", ">= 46"]

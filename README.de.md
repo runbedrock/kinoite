@@ -1,5 +1,7 @@
 # backup
 
+CI, Veröffentlichung und Fedora-Branches: [Fedora release lines](docs/fedora-release-lines.md).
+
 Custom Fedora Kinoite Workstation-Image und reproduzierbares Backup/Restore über `restic`/`resticprofile`.
 
 ## Schnellstart (6 Befehle)
@@ -168,11 +170,6 @@ Details: [docs/restore.de.md](docs/restore.de.md)
 - [docs/Recovery.de.md](docs/Recovery.de.md) — Vollständiger Recovery-Pfad von frischem Silverblue bis zum wiederhergestellten System
 - [docs/kinoite-rebase.de.md](docs/kinoite-rebase.de.md) — Image bauen, pushen und rebasen
 
-## Git-Flow Release-Workflow
+## Fedora-Releases
 
-Die Release-Automation ist in Validierung und Veröffentlichung getrennt:
-
-1. Push auf `release/vX.Y.Z` (oder `release/X.Y.Z`) sowie `hotfix/vX.Y.Z` (oder `hotfix/X.Y.Z`): CI validiert, dass das Image erfolgreich baut, erzeugt `CHANGELOG.md` und `releaselog.md` und committet beide Dateien zurück in die Branch. Es wird noch nichts zu Docker Hub gepusht und noch nichts signiert.
-2. Push eines neuen Tags `vX.Y.Z`: CI erzeugt `CHANGELOG.md` und `releaselog.md`, veröffentlicht das GitHub-Release, packt beide Dateien nach `/usr/share/backup`, baut das finale Image, pusht es mit den Tags `<upstream-sha-short>-<repo-version>` und `43` zu Docker Hub und signiert das veröffentlichte Image.
-
-Dependabot-ausgelöste Fedora-Kinoite-Base-Image-Updates laufen denselben `git-flow`-Pfad automatisch: CI erzeugt aus `develop` eine Release-Branch, validiert sie und führt den Release-Abschluss aus, sobald der Branch-Build erfolgreich ist.
+Die CI baut Fedora 44 und 45 getrennt. Branch-Einrichtung, Validierung und Veröffentlichung stehen unter [Fedora release lines](docs/fedora-release-lines.md).

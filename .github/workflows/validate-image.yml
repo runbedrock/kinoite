@@ -5,118 +5,77 @@ on:
   push:
     branches:
       - main
-      - develop
-      - 'release/**'
-      - 'hotfix/**'
+      - 'fedora/**'
   pull_request:
     branches:
       - main
-      - develop
-      - 'release/**'
-      - 'hotfix/**'
+      - 'fedora/**'
+
+permissions:
+  contents: read
 
 concurrency:
   group: validate-image-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-validation:
-    name: Validate image build
+  validate:
+    name: Validate release metadata
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
+    outputs:
+      versions: ${{ steps.matrix.outputs.versions }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test release scripts and select target versions
+        id: matrix
+        env:
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          bash .github/scripts/test-image-metadata.sh
+          bash .github/scripts/image-metadata.sh "$TARGET_BRANCH"
+          case "$TARGET_BRANCH" in
+            main) echo 'versions=[44,45]' >> "$GITHUB_OUTPUT" ;;
+            fedora/44|fedora/45) printf 'versions=[%s]\n' "${TARGET_BRANCH#fedora/}" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Select main or a supported Fedora release branch"; exit 1 ;;
+          esac
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build image for validation
-        uses: docker/build-push-action@v7
+  build-validation:
+    name: Build and smoke-test Fedora ${{ matrix.version }}
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.validate.outputs.versions) }}
+    runs-on: ubuntu-latest
+    env:
+      TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+      FEDORA_VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Prepare and verify the image target
+        id: pin
+        run: |
+          set -euo pipefail
+          if [[ $TARGET_BRANCH == main ]]; then
+            git switch -c "fedora/$FEDORA_VERSION"
+            bash .github/scripts/init-fedora-line.sh "$FEDORA_VERSION"
+          fi
+          bash .github/scripts/image-metadata.sh "fedora/$FEDORA_VERSION"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: Dockerfile
-          push: false
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  update-release-notes:
-    name: Update release notes on branch
-    needs:
-      - build-validation
-    if: |
-      github.event_name == 'push' &&
-      (startsWith(github.ref_name, 'release/') || startsWith(github.ref_name, 'hotfix/')) &&
-      (github.event.head_commit == null || !contains(github.event.head_commit.message, '[skip ci]'))
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Derive release metadata
-        id: release-meta
-        run: |
-          set -euo pipefail
-
-          case "${GITHUB_REF_NAME}" in
-            release/*)
-              version="${GITHUB_REF_NAME#release/}"
-              branch_kind="release"
-              ;;
-            hotfix/*)
-              version="${GITHUB_REF_NAME#hotfix/}"
-              branch_kind="hotfix"
-              ;;
-            *)
-              echo "Unsupported branch ${GITHUB_REF_NAME}" >&2
-              exit 1
-              ;;
-          esac
-
-          if ! printf '%s' "${version}" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "Branch name must look like ${branch_kind}/vX.Y.Z or ${branch_kind}/X.Y.Z" >&2
-            exit 1
-          fi
-
-          release_tag="v${version#v}"
-          echo "branch-kind=${branch_kind}" >> "${GITHUB_OUTPUT}"
-          echo "release-tag=${release_tag}" >> "${GITHUB_OUTPUT}"
-
-      - name: Generate CHANGELOG.md
-        id: changelog
-        uses: TriPSs/conventional-changelog-action@v5
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          git-branch: ${{ github.ref_name }}
-          git-message: 'docs(${{ steps.release-meta.outputs.branch-kind }}): update CHANGELOG.md for ${{ steps.release-meta.outputs.release-tag }}'
-          preset: conventionalcommits
-          output-file: CHANGELOG.md
-          release-count: "0"
-          skip-version-file: "true"
-          skip-tag: "true"
-          skip-ci: "false"
-          skip-git-pull: "true"
-          create-summary: "true"
-
-      - name: Generate releaselog.md
-        id: releaselog
-        uses: TriPSs/conventional-changelog-action@v5
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          git-branch: ${{ github.ref_name }}
-          git-message: 'docs(${{ steps.release-meta.outputs.branch-kind }}): update releaselog.md for ${{ steps.release-meta.outputs.release-tag }}'
-          preset: conventionalcommits
-          output-file: releaselog.md
-          release-count: "1"
-          skip-version-file: "true"
-          skip-tag: "true"
-          skip-ci: "false"
-          skip-git-pull: "true"
-          create-summary: "true"
+          platforms: linux/amd64
+          load: true
+          tags: kinoite:ci
+          labels: org.opencontainers.image.base.name=${{ steps.pin.outputs.base }}
+          cache-from: type=gha,scope=kinoite-${{ matrix.version }}
+          cache-to: type=gha,mode=max,scope=kinoite-${{ matrix.version }}
+      - name: Inspect built Fedora release and backup entry point
+        run: bash .github/scripts/smoke-image.sh kinoite:ci "$FEDORA_VERSION"
