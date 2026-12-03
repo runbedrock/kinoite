@@ -172,4 +172,4 @@ Details: [docs/restore.de.md](docs/restore.de.md)
 
 ## Fedora-Releases
 
-Die CI baut Fedora 43, 44 und 45 getrennt. Branch-Einrichtung, Validierung und Veröffentlichung stehen unter [Fedora release lines](docs/fedora-release-lines.md).
+Die CI baut die drei jüngsten stabilen Fedora-Versionen getrennt. Branch-Einrichtung, Validierung und Veröffentlichung stehen unter [Fedora release lines](docs/fedora-release-lines.md).

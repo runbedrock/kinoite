@@ -57,9 +57,13 @@ RUN chmod 0755 /usr/share/backup/restic/hooks/*.sh /usr/share/backup/restore/*.s
   && ln -sf /usr/share/backup/restore/backup-task.sh /usr/bin/backup-task
 
 # Harden the default container policy while keeping the known bootstrap sources explicit.
-RUN jq '.default = [{"type":"reject"}] | .transports["docker-daemon"][""] = [{"type":"insecureAcceptAnything"}] | .transports.docker = {"docker.io/mwmahlberg/kinoite-workstation": [{"type":"insecureAcceptAnything"}]}' /etc/containers/policy.json > /tmp/policy.json \
-  && install -m 0644 /tmp/policy.json /etc/containers/policy.json \
-  && rm -f /tmp/policy.json
+RUN set -eu; \
+  policy=/etc/containers/policy.json; \
+  if [ ! -r "$policy" ]; then policy=/usr/share/containers/policy.json; fi; \
+  if [ ! -r "$policy" ]; then printf '{}\n' > /tmp/base-policy.json; policy=/tmp/base-policy.json; fi; \
+  jq '.default = [{"type":"reject"}] | .transports["docker-daemon"][""] = [{"type":"insecureAcceptAnything"}] | .transports.docker = {"docker.io/mwmahlberg/kinoite-workstation": [{"type":"insecureAcceptAnything"}]}' "$policy" > /tmp/policy.json; \
+  install -D -m 0644 /tmp/policy.json /etc/containers/policy.json; \
+  rm -f /tmp/base-policy.json /tmp/policy.json
 
 RUN rpm-ostree install \
   alloy \

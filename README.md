@@ -201,4 +201,4 @@ task system:auto-update:status
 
 ## Fedora releases
 
-The CI builds Fedora 43, 44 and 45 independently. See [Fedora release lines](docs/fedora-release-lines.md) for branch setup, validation, and image publication.
+The CI builds the three most recent stable Fedora releases independently. See [Fedora release lines](docs/fedora-release-lines.md) for branch setup, validation, and image publication.

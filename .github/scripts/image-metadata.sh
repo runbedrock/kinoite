@@ -11,18 +11,10 @@ if [[ ! $base =~ ^quay\.io/fedora-ostree-desktops/kinoite:([0-9]+)@(sha256:[a-f0
 fi
 version=${BASH_REMATCH[1]}
 digest=${BASH_REMATCH[2]}
-case "$ref" in
-  fedora/43|fedora/44|fedora/45)
-    if [[ ${ref#fedora/} != "$version" ]]; then
-      echo "$ref must build Fedora ${ref#fedora/}, not $version" >&2
-      exit 1
-    fi
-    ;;
-  fedora/*)
-    echo "Unsupported Fedora release branch: $ref" >&2
-    exit 1
-    ;;
-esac
+if [[ $ref == fedora/* && $ref != "fedora/$version" ]]; then
+  echo "Branch $ref does not match Fedora $version in the Dockerfile" >&2
+  exit 1
+fi
 {
   printf 'version=%s\n' "$version"
   printf 'base=%s\n' "$base"

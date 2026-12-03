@@ -4,9 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - fedora/43
-      - fedora/44
-      - fedora/45
+      - 'fedora/**'
 
 permissions:
   contents: read
@@ -20,7 +18,7 @@ jobs:
     name: Build, sign and promote Fedora image
     if: |
       github.ref_type == 'branch' &&
-      (github.ref_name == 'fedora/43' || github.ref_name == 'fedora/44' || github.ref_name == 'fedora/45') &&
+      startsWith(github.ref_name, 'fedora/') &&
       (github.event_name == 'workflow_dispatch' || vars.PUBLISH_FEDORA_ON_PUSH == 'true')
     runs-on: ubuntu-latest
     permissions:
@@ -36,7 +34,13 @@ jobs:
           persist-credentials: false
       - name: Derive version from the pinned base
         id: pin
-        run: bash .github/scripts/image-metadata.sh "$GITHUB_REF_NAME"
+        run: |
+          set -euo pipefail
+          bash .github/scripts/image-metadata.sh "$GITHUB_REF_NAME"
+          active=$(bash .github/scripts/fedora-window.sh)
+          version=${GITHUB_REF_NAME#fedora/}
+          jq -e --argjson version "$version" 'index($version) != null' <<< "$active" >/dev/null ||
+            { echo "::error::Fedora $version is outside the active three-release window"; exit 1; }
       - uses: docker/setup-buildx-action@v4
       - name: Build the release image locally
         uses: docker/build-push-action@v7

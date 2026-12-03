@@ -36,15 +36,21 @@ jobs:
           set -euo pipefail
           bash .github/scripts/test-image-metadata.sh
           bash .github/scripts/image-metadata.sh "$TARGET_BRANCH"
+          active=$(bash .github/scripts/fedora-window.sh)
           case "$TARGET_BRANCH" in
-            main) echo 'versions=[43,44,45]' >> "$GITHUB_OUTPUT" ;;
-            fedora/43|fedora/44|fedora/45) printf 'versions=[%s]\n' "${TARGET_BRANCH#fedora/}" >> "$GITHUB_OUTPUT" ;;
-            *) echo "::error::Select main or a supported Fedora release branch"; exit 1 ;;
+            main) versions=$active ;;
+            fedora/*)
+              # image-metadata already checked the target against the numeric Dockerfile pin.
+              versions=$(jq -c --argjson version "${TARGET_BRANCH#fedora/}" 'map(select(. == $version))' <<< "$active")
+              ;;
+            *) echo "::error::Select main or a Fedora release branch"; exit 1 ;;
           esac
+          printf 'versions=%s\n' "$versions" >> "$GITHUB_OUTPUT"
 
   build-validation:
     name: Build and smoke-test Fedora ${{ matrix.version }}
     needs: validate
+    if: needs.validate.outputs.versions != '[]'
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +68,6 @@ jobs:
         run: |
           set -euo pipefail
           if [[ $TARGET_BRANCH == main ]]; then
-            git switch -c "fedora/$FEDORA_VERSION"
             bash .github/scripts/init-fedora-line.sh "$FEDORA_VERSION"
           fi
           bash .github/scripts/image-metadata.sh "fedora/$FEDORA_VERSION"

@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Run only on a fresh fedora/44 or fedora/45 branch. Does not commit or push.
+# Prepare a release checkout, with a verified Quay manifest pin. Does not commit or push.
 set -euo pipefail
 version=${1:-}
-case "$version" in
-  43) digest=fedb64ab692c2234f094c077cd9f03a62df834df2158f3b95196725ffb53412f ;;
-  44) digest=874c1d66eea6f3a714ebeaedf4b212e5e27e68bd856e30a5f6cb1e24497a057e ;;
-  45) digest=6a7b13560a644b8dac319efb8549d7a906c1f6181d55c7287cea1e0c6cbdf95e ;;
-  *) echo 'Usage: init-fedora-line.sh {43|44|45}' >&2; exit 1 ;;
-esac
-if [[ $(git branch --show-current) != "fedora/$version" ]]; then
-  echo "Switch to a new fedora/$version branch first" >&2
+mode=${2:-init}
+if [[ ! $version =~ ^[1-9][0-9]{1,2}$ || ! $mode =~ ^(init|refresh)$ ]]; then
+  echo 'Usage: init-fedora-line.sh VERSION [init|refresh]' >&2
   exit 1
 fi
 cd "$(git rev-parse --show-toplevel)"
@@ -17,12 +12,22 @@ if [[ -n $(git status --porcelain) ]]; then
   echo 'Start from a clean worktree' >&2
   exit 1
 fi
-if ! grep -Eq '^FROM quay\.io/fedora-ostree-desktops/kinoite:43@sha256:7675a82f2294e304d29ca553321f4eb02183fd4cbe6ad63a46179a8c4f6dd440$' Dockerfile; then
-  echo 'Expected the original Fedora 43 base; refusing to reinitialize an existing release line' >&2
+old=$(GITHUB_OUTPUT=/dev/stdout bash .github/scripts/image-metadata.sh "" | sed -n 's/^version=//p')
+if [[ $mode == refresh && $old != "$version" ]]; then
+  echo "Refusing to refresh Fedora $version: Dockerfile pins Fedora $old" >&2
   exit 1
 fi
-# The Ubuntu and Fedora contributor environments both provide GNU sed.
-sed -i -E "s|^(FROM quay.io/fedora-ostree-desktops/kinoite):43@sha256:[a-f0-9]{64}$|\1:$version@sha256:$digest|" Dockerfile
-git grep -lz 'kinoite-workstation[/\:]43' -- README.md README.de.md docs .task |
-  xargs -0r sed -i -E "s|(kinoite-workstation[/:])43\b|\1$version|g"
+headers=$(curl -fsSI --retry 2 --max-time 25 \
+  -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' \
+  "https://quay.io/v2/fedora-ostree-desktops/kinoite/manifests/$version")
+digest=$(awk 'tolower($1) == "docker-content-digest:" { sub(/\r$/, "", $2); print $2 }' <<< "$headers")
+if [[ ! $digest =~ ^sha256:[a-f0-9]{64}$ ]]; then
+  echo "No valid Quay manifest digest for Fedora $version" >&2
+  exit 1
+fi
+sed -i -E "s|^(FROM quay\\.io/fedora-ostree-desktops/kinoite):[0-9]+@sha256:[a-f0-9]{64}$|\1:$version@$digest|" Dockerfile
+if [[ $mode == init && $old != "$version" ]]; then
+  git grep -l -z -E "kinoite-workstation[/:]$old([^0-9]|$)" -- README.md README.de.md docs .task |
+    xargs -0r sed -i -E "s|(kinoite-workstation[/:])$old\b|\1$version|g"
+fi
 GITHUB_OUTPUT=/dev/stdout bash .github/scripts/image-metadata.sh "fedora/$version"

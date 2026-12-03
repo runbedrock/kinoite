@@ -15,3 +15,17 @@ done
 ! bash .github/scripts/image-metadata.sh fedora/46 "$dir/Dockerfile" 2>/dev/null || exit 1
 printf 'FROM quay.io/fedora-ostree-desktops/kinoite:44\n' > "$dir/Dockerfile"
 ! bash .github/scripts/image-metadata.sh fedora/44 "$dir/Dockerfile" 2>/dev/null || exit 1
+cat >"$dir/releases.json" <<'JSON'
+[
+  {"subvariant":"Kinoite","arch":"x86_64","version":"47 Beta"},
+  {"subvariant":"Workstation","arch":"x86_64","version":"48"},
+  {"subvariant":"Kinoite","arch":"aarch64","version":"47"},
+  {"subvariant":"Kinoite","arch":"x86_64","version":"45"},
+  {"subvariant":"Kinoite","arch":"x86_64","version":"46"},
+  {"subvariant":"Kinoite","arch":"x86_64","version":"46"},
+  {"subvariant":"Kinoite","arch":"x86_64","version":"Rawhide"}
+]
+JSON
+[[ $(bash .github/scripts/fedora-window.sh "$dir/releases.json") == '[44,45,46]' ]]
+printf '[]\n' >"$dir/releases.json"
+! bash .github/scripts/fedora-window.sh "$dir/releases.json" 2>/dev/null || exit 1
