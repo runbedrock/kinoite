@@ -1,0 +1,19 @@
+@repo rpmfusion-free-updates
+
+alloy
+code
+direnv
+gh
+git
+go-task
+gstreamer1-plugins-bad-freeworld
+gstreamer1-plugins-ugly
+intel-gpu-tools
+intel-media-driver
+iproute-tc
+libavcodec-freeworld
+libva-utils
+powertop
+restic
+vim-enhanced
+zram-generator

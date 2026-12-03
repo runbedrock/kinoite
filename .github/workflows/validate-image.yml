@@ -35,6 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           bash .github/scripts/test-image-metadata.sh
+          bash .github/scripts/test-package-lists.sh
           bash .github/scripts/image-metadata.sh "$TARGET_BRANCH"
           active=$(bash .github/scripts/fedora-window.sh)
           case "$TARGET_BRANCH" in

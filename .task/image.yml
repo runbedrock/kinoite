@@ -57,6 +57,7 @@ tasks:
       - restic/**/*
       - restore/**/*
       - docs/**/*
+      - packages/**/*
       - README.md
       - README.de.md
     cmds:

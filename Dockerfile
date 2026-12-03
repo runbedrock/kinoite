@@ -65,25 +65,11 @@ RUN set -eu; \
   install -D -m 0644 /tmp/policy.json /etc/containers/policy.json; \
   rm -f /tmp/base-policy.json /tmp/policy.json
 
-RUN rpm-ostree install \
-  alloy \
-  code \
-  direnv \
-  gh \
-  git \
-  go-task \
-  gstreamer1-plugins-bad-freeworld \
-  gstreamer1-plugins-ugly \
-  intel-gpu-tools \
-  intel-media-driver \
-  iproute-tc \
-  libavcodec-freeworld \
-  libva-utils \
-  powertop \
-  restic \
-  vim-enhanced \
-  zram-generator \
-  && ln -sf /usr/bin/go-task /usr/bin/task
+# Select packages from the Fedora release inside the actual base image.
+COPY packages/ /tmp/kinoite-packages/
+RUN sh /tmp/kinoite-packages/install.sh \
+  && ln -sf /usr/bin/go-task /usr/bin/task \
+  && rm -rf /tmp/kinoite-packages
 
 # Commit the resulting ostree container layer.
 RUN ostree container commit

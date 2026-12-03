@@ -30,4 +30,10 @@ if [[ $mode == init && $old != "$version" ]]; then
   git grep -l -z -E "kinoite-workstation[/:]$old([^0-9]|$)" -- README.md README.de.md docs .task |
     xargs -0r sed -i -E "s|(kinoite-workstation[/:])$old\b|\1$version|g"
 fi
+if [[ $mode == init ]]; then
+  bash .github/scripts/seed-package-list.sh "$version"
+elif [[ ! -s packages/$version.txt ]]; then
+  echo "Missing packages/$version.txt on Fedora release branch" >&2
+  exit 1
+fi
 GITHUB_OUTPUT=/dev/stdout bash .github/scripts/image-metadata.sh "fedora/$version"

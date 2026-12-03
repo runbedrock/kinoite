@@ -98,7 +98,7 @@ jobs:
               { echo "::error::A digest refresh must only change Dockerfile"; exit 1; }
             git add -- Dockerfile
           else
-            git add -- Dockerfile README.md README.de.md docs .task
+            git add -- Dockerfile README.md README.de.md docs .task "packages/$FEDORA_VERSION.txt"
           fi
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \

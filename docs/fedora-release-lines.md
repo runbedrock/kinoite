@@ -31,3 +31,18 @@ the actual Fedora version before pushing a uniquely tagged candidate. It
 signs and verifies that digest with Cosign, then moves only the matching major
 tag. If the branch advances during the build, the candidate stays signed
 but the channel is not moved.
+
+## Release-specific RPMs
+
+The image selects `packages/<major>.txt` from Fedora's own `VERSION_ID`.
+Each file is a complete list, one RPM per line. An optional `@repo <name>`
+line installs the corresponding `packages/repos/<name>.repo` definition
+before the transaction. Fedora 43 keeps its existing repositories. The 44
+and 45 manifests enable RPM Fusion Free Updates for a current codec build.
+
+If a newly discovered release is missing a manifest, the sync seeds it from
+the nearest recent predecessor (preferring its release branch), then builds
+and smoke-tests it before creating the branch. A failing package transaction
+leaves existing images untouched; review the new release's manifest rather
+than adding conditionals to the Dockerfile. Add new shared repo definitions
+to `main` so they are available when the next release is bootstrapped.
